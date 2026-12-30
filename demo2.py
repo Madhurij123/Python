@@ -1,41 +1,58 @@
-class Test:
-    pass
-t1 = Test()
-print("t1:",t1,"---- type:",type(t1))
+from langgraph.graph import StateGraph,START,END
+from pydantic import BaseModel,Field
 
-t2 = Test()
-print("t2:",t2,"---- type:",type(t2))
+class StudentState(BaseModel):
+    roll : int
+    maths: int | float
+    science: int | float
+    english: int | float
+    name : str = ""
+    total: int | float = 0
+    percentage: float = 0.0
+    grade: str | None = None
 
-class Product:
-     #used for write a constructor
-    def __init__(self): #dunder method---Double underscore method
-        self.id=1
-        self.name="iMac"
-        self.price=25000
-        self.__desc="Costly Computer"  #__desc is used for private
+def get_student_name(state:StudentState):
+    if state.roll == 1:
+        return {"name":"Nilesh"}
+    if state.roll == 2:
+        return {"name":"Soham"}
+    if state.roll == 3:
+        return{"name":"Sakshi"}
+    return {"name":"unknown"}
 
-    def display(self):
-        print(f"Product:Id:{self.id}, Name:{self.name},Price:{self.price}")
+def calculate_result(state:StudentState):
+    total = state.maths + state.english + state.science
+    percentage = 100 * total / 300
+    return {"total":total,"percentage":percentage}
 
-p1=Product()
-p1.display()
-print("Product Name:",p1.name)     
+def generate_grade(state: StudentState):
+    if state.percentage >= 80:
+        return {"grade":"A"}
+    if state.percentage >= 70:
+        return {"grade":"B"}
+    if state.percentage >= 60:
+        return {"grade":"C"}
+    if state.percentage >= 50:
+        return {"grade":"D"}
+    return {"grade":"F"}
 
-class Person:
-    def __init__(self,name,age):
-        self.name=name
-        self.age=age
+builder = StateGraph(StudentState)
+builder.add_node(get_student_name)
+builder.add_node(calculate_result)
+builder.add_node(generate_grade)
 
-    def display(self):
-        print(f"Person name={self.name},age={self.age}")
+builder.add_edge(START,"get_student_name")
+builder.add_edge("get_student_name","calculate_result")
+builder.add_edge("calculate_result","generate_grade")
+builder.add_edge("generate_grade",END)
+graph=builder.compile()
 
-    def can_vote(self):
-        return self.age >= 18
+roll=int(input("Enter student roll:"))
+eng=int(input("Enter English Marks:"))
+maths=int(input("Enter Maths marks:"))
+science=int(input("Enter Science Marks:"))
 
-p1 = Person("Nilesh",42)
-print("p1:",p1)
-p1.display()
-print("p1 can vote:",p1.can_vote())
-
-p2 = Person("Sakshi",13)
-print("p2 can vote:",p2.can_vote())
+result=graph.invoke(StudentState(roll=roll,english=eng,maths=maths,science=science))
+print("Total Marks:",result["total"])
+print("Percentage:",result["percentage"])
+print("Grade:",result["grade"])

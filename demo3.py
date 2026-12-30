@@ -1,23 +1,50 @@
-class Person:
-    def __init__(self,name,age):
-        self.name=name
-        self.age=age
+from pydantic import BaseModel,Field
+from langgraph.graph import StateGraph,START,END
 
-    def display(self):
-        print(f"Name:{self.name},Age:{self.age}")
+class LoanState(BaseModel):
+    name : str
+    amount : int | float
+    credit_score: int|float
+    decision: str | None = None
+    remarks:str | None = None
 
-class Employee(Person):
-    def __init__(self, name, age,salary):
-        super().__init__(name, age)
-        self.salary=salary
+def approve_loan(state:LoanState):
+    return {"decision":"approved","remarks":"Very good Credit score"}
 
-    def display(self):
-        super().display()
-        print(f"Employee:Salary:{self.salary}")
+def reject_loan(state:LoanState):
+    return {"decision":"rejected","remarks":"Poor credit score"}
 
-p1=Person("Streve",56)
-p1.display()
-e1=Employee("John",45,55000)
-e1.display()
+def manual_review(state:LoanState):
+    return {"decision":"review","remarks":"Review manually"}
 
-        
+def route_loan_appln(state:LoanState):
+    if state.credit_score >= 750:
+        return "approve"
+    if state.credit_score >= 650:
+        return "review"
+    return "reject"
+
+builder = StateGraph(LoanState)
+builder.add_node(approve_loan)
+builder.add_node(manual_review)
+builder.add_node(reject_loan)
+
+builder.add_edge("approve_loan",END)
+builder.add_edge("manual_review",END)
+builder.add_edge("reject_loan",END)
+
+builder.add_conditional_edges(START, route_loan_appln,{
+    "approve":"approve_loan",
+    "review":"manual_review",
+    "reject":"reject_loan"
+})
+
+graph = builder.compile()
+
+name = input("Enter name:")
+loan_amt=float(input("Enter loan amounts:"))
+credit = float(input("Enter credit score:"))
+result=graph.invoke(LoanState(name=name,amount=loan_amt,credit_score=credit))
+
+print("Loan Status:",result["decision"])
+print("Remark:",result["remarks"])
